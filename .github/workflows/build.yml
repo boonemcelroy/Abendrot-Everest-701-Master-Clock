@@ -1,0 +1,23 @@
+# Builds every format on macOS (Apple silicon + Intel) and Windows. Not run yet. Start it from the Actions tab.
+name: build
+on: workflow_dispatch
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JapanTime-${{ matrix.os }}
+          path: |
+            build/JapanTime_artefacts/Release/VST3
+            build/JapanTime_artefacts/Release/AU
+            build/JapanTime_artefacts/Release/CLAP
+            build/JapanTime_artefacts/Release/LV2
+            build/JapanTime_artefacts/Release/Standalone

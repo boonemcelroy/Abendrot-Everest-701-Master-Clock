@@ -1,0 +1,121 @@
+diff -ruN --strip-trailing-cr JUCE/modules/juce_audio_devices/midi_io/juce_ScheduledEventThread.h JUCE-win/modules/juce_audio_devices/midi_io/juce_ScheduledEventThread.h
+--- JUCE/modules/juce_audio_devices/midi_io/juce_ScheduledEventThread.h	2026-12-22 11:44:58.830705648 +0000
++++ JUCE-win/modules/juce_audio_devices/midi_io/juce_ScheduledEventThread.h	2026-12-22 12:02:18.928967862 +0000
+@@ -79,7 +79,7 @@
+     void clearAllPendingMessages()
+     {
+         while (! pendingMessages.empty())
+-            storage.push_back (pendingMessages.extract (pendingMessages.begin()));
++            pendingMessages.erase (pendingMessages.begin());
+ 
+         nextMessage = pendingMessages.end();
+     }
+@@ -105,12 +105,12 @@
+     */
+     void addEvent (const Event& event, uint32_t leewayMs = 1000 * 60 * 60)
+     {
+-        if (! storage.empty())
++        if (false)
+         {
+-            auto extracted = std::move (storage.back());
+-            storage.pop_back();
+-            extracted.value() = event;
+-            pendingMessages.insert (std::move (extracted));
++            
++            
++            
++            pendingMessages.insert (event);
+         }
+         else
+         {
+@@ -160,7 +160,7 @@
+ 
+         const ScopeGuard scope { [&]
+         {
+-            storage.push_back (pendingMessages.extract (std::exchange (nextMessage, std::next (nextMessage))));
++            pendingMessages.erase (std::exchange (nextMessage, std::next (nextMessage)));
+ 
+             if (nextMessage == pendingMessages.end())
+                 nextMessage = pendingMessages.begin();
+@@ -189,7 +189,7 @@
+ 
+     const TimeProvider* timeProvider = nullptr;
+     std::multiset<Event, Comparator> pendingMessages;
+-    std::vector<typename decltype (pendingMessages)::node_type> storage;
++    
+     typename decltype (pendingMessages)::const_iterator nextMessage = pendingMessages.end();
+ };
+ 
+diff -ruN --strip-trailing-cr JUCE/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatImpl.h JUCE-win/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatImpl.h
+--- JUCE/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatImpl.h	2026-12-22 11:44:58.893400455 +0000
++++ JUCE-win/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatImpl.h	2026-12-22 12:20:46.799977315 +0000
+@@ -1714,13 +1714,12 @@
+     };
+ 
+     using ItemsByIndex = std::map<Steinberg::int32, Item>;
+-    using Node = ItemsByIndex::node_type;
++    struct Node { Steinberg::int32 k {}; Item v {}; Steinberg::int32& key() { return k; } Item& mapped() { return v; } };
+     using NodeStorage = std::vector<Node>;
+ 
+     static Node makeNode()
+     {
+-        ItemsByIndex container { {} };
+-        return container.extract (container.begin());
++        return {};
+     }
+ 
+     static NodeStorage makeStorage (size_t numItems)
+@@ -1782,13 +1781,13 @@
+         auto node = getNodeFromStorage();
+         node.key() = (Steinberg::int32) list.size();
+         node.mapped() = item;
+-        list.insert (std::move (node));
++        list.emplace (node.k, node.v);
+     }
+ 
+     void clear()
+     {
+         while (! list.empty())
+-            sharedStorage.push_back (list.extract (list.begin()));
++            { sharedStorage.push_back (Node {}); list.erase (list.begin()); }
+     }
+ 
+ private:
+diff -ruN --strip-trailing-cr JUCE/modules/juce_graphics/image_formats/libwebp/src/dsp/cpu.h JUCE-win/modules/juce_graphics/image_formats/libwebp/src/dsp/cpu.h
+--- JUCE/modules/juce_graphics/image_formats/libwebp/src/dsp/cpu.h	2026-12-22 11:44:58.975141665 +0000
++++ JUCE-win/modules/juce_graphics/image_formats/libwebp/src/dsp/cpu.h	2026-12-22 12:09:42.585594620 +0000
+@@ -59,7 +59,7 @@
+ 
+ #if defined(_MSC_VER) && _MSC_VER >= 1700 && \
+     (defined(_M_X64) || defined(_M_IX86)) && !defined(_M_ARM64EC)
+-#define WEBP_MSC_AVX2  // Visual C++ AVX2 targets
++// #define WEBP_MSC_AVX2  // Visual C++ AVX2 targets
+ #endif
+ #endif
+ 
+diff -ruN --strip-trailing-cr JUCE/modules/juce_gui_basics/native/juce_VBlank_windows.cpp JUCE-win/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
+--- JUCE/modules/juce_gui_basics/native/juce_VBlank_windows.cpp	2026-12-22 11:44:59.003692566 +0000
++++ JUCE-win/modules/juce_gui_basics/native/juce_VBlank_windows.cpp	2026-12-22 12:16:14.473515943 +0000
+@@ -117,7 +117,10 @@
+     {
+         for (;;)
+         {
+-            if (output->WaitForVBlank() == S_OK)
++            // Keep painting at about 60 Hz where the display driver reports no vertical blank.
++            if (output->WaitForVBlank() != S_OK)
++                sleep (16);
++
+             {
+                 const auto now = Time::getMillisecondCounterHiRes();
+ 
+@@ -134,10 +137,6 @@
+ 
+                 triggerAsyncUpdate();
+             }
+-            else
+-            {
+-                sleep (1);
+-            }
+         }
+     }
+ 

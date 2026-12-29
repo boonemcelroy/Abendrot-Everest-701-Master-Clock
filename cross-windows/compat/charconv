@@ -1,0 +1,16 @@
+// Stand-in for the header the 2017 library lacks; used only to read numbers from moduleinfo.json.
+#pragma once
+#include <cstdlib>
+#include <string>
+#include <system_error>
+#include <type_traits>
+namespace std {
+struct from_chars_result { const char* ptr; errc ec; };
+template <class T> from_chars_result from_chars (const char* a, const char* b, T& v)
+{
+    const string s (a, b); char* e = nullptr;
+    if constexpr (is_floating_point<T>::value) v = static_cast<T> (strtod (s.c_str(), &e));
+    else v = static_cast<T> (strtoll (s.c_str(), &e, 10));
+    return { a + (e - s.c_str()), e == s.c_str() ? errc::invalid_argument : errc{} };
+}
+}
